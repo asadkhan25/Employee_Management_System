@@ -1,0 +1,5 @@
+ReferenceError: express is not defined
+    at file:///E:/CURSOR%20code%20programs/SOFTWARE%20DEVELOPMENT%20TRAINEE%20PROGRAM/Employee_Managment_System/server/src/routes/auth.routes.js:4:16
+    at ModuleJob.run (node:internal/modules/esm/module_job:377:25)
+    at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:671:26)
+    at async startServer (file:///E:/CURSOR%20code%20programs/SOFTWARE%20DEVELOPMENT%20TRAINEE%20PROGRAM/Employee_Managment_System/server/src/index.js:20:41)

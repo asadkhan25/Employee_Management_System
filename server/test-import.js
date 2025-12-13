@@ -1,0 +1,10 @@
+import express from 'express';
+console.log('Express imported');
+import { PrismaClient } from '@prisma/client';
+console.log('Prisma imported');
+import bcrypt from 'bcrypt';
+console.log('Bcrypt imported');
+import jwt from 'jsonwebtoken';
+console.log('JWT imported');
+import { register } from './src/controllers/auth.controller.js';
+console.log('Auth controller imported');
