@@ -76,6 +76,10 @@ export const login = async (req, res) => {
             return res.status(400).json({ success: false, error: "Invalid credentials" });
         }
 
+        if (!process.env.JWT_SECRET) {
+            return res.status(500).json({ success: false, error: "Server configuration error: JWT_SECRET is not set" });
+        }
+
         const token = jwt.sign(
             { id: user.id, role: user.role },
             process.env.JWT_SECRET,

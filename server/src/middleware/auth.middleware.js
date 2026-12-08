@@ -8,6 +8,10 @@ export const authMiddleware = async (req, res, next) => {
             return res.status(401).json({ success: false, error: "Token Not Provided" });
         }
 
+        if (!process.env.JWT_SECRET) {
+            return res.status(500).json({ success: false, error: "Server configuration error: JWT_SECRET is not set" });
+        }
+
         const decoded = jwt.verify(token, process.env.JWT_SECRET);
         if (!decoded) {
             return res.status(401).json({ success: false, error: "Token Not Valid" });

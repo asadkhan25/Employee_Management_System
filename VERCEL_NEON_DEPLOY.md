@@ -50,9 +50,10 @@ npx prisma db push
 npm run prisma:seed
 ```
 
-Default seeded admin credentials (from `server/prisma/seed.js`):
-- **Email**: `admin@ems.com`
-- **Password**: `admin`
+Default seeded portfolio demo credentials (from `server/prisma/seed.js`):
+- **Admin**: `admin@ems.com` / `admin`
+- **Manager**: `manager@ems.com` / `manager123`
+- **Employee**: `employee@ems.com` / `employee123`
 
 ---
 
