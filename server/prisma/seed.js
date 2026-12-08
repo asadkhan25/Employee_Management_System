@@ -18,16 +18,28 @@ function daysFromNow(days) {
 }
 
 async function main() {
-    console.log('Seeding EMS Pro portfolio demo data...');
+    console.log('Seeding EMS Pro portfolio demo data (English names)...');
 
     const currentYear = new Date().getFullYear();
+
+    // Clean up previous non-English sample accounts if re-seeding
+    const legacyDemoEmails = [
+        'ayesha@ems.com',
+        'usman@ems.com',
+        'zainab@ems.com',
+        'hamza@ems.com',
+        'bilal@ems.com'
+    ];
+    await prisma.user.deleteMany({
+        where: { email: { in: legacyDemoEmails } }
+    });
 
     // 1. Seed Demo Users (Admin, Manager, Employees)
     const demoAccounts = [
         {
             email: 'admin@ems.com',
             password: 'admin',
-            name: 'Admin User',
+            name: 'Alex Morgan',
             role: 'ADMIN',
             avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=256&q=80',
             banner: 'https://images.unsplash.com/photo-1557683316-973673baf926?auto=format&fit=crop&w=1400&q=80'
@@ -35,7 +47,7 @@ async function main() {
         {
             email: 'manager@ems.com',
             password: 'manager123',
-            name: 'Sara Khan',
+            name: 'Sarah Jenkins',
             role: 'MANAGER',
             avatar: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=256&q=80',
             banner: 'https://images.unsplash.com/photo-1579546929518-9e396f3cc809?auto=format&fit=crop&w=1400&q=80'
@@ -43,43 +55,43 @@ async function main() {
         {
             email: 'employee@ems.com',
             password: 'employee123',
-            name: 'Ali Raza',
+            name: 'Daniel Brooks',
             role: 'EMPLOYEE',
             avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=256&q=80',
             banner: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=1400&q=80'
         },
         {
-            email: 'ayesha@ems.com',
+            email: 'emily@ems.com',
             password: 'password123',
-            name: 'Ayesha Malik',
+            name: 'Emily Watson',
             role: 'MANAGER',
             avatar: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=256&q=80'
         },
         {
-            email: 'usman@ems.com',
+            email: 'michael@ems.com',
             password: 'password123',
-            name: 'Usman Tariq',
+            name: 'Michael Chen',
             role: 'EMPLOYEE',
             avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=256&q=80'
         },
         {
-            email: 'zainab@ems.com',
+            email: 'olivia@ems.com',
             password: 'password123',
-            name: 'Zainab Noor',
+            name: 'Olivia Bennett',
             role: 'EMPLOYEE',
             avatar: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=256&q=80'
         },
         {
-            email: 'hamza@ems.com',
+            email: 'james@ems.com',
             password: 'password123',
-            name: 'Hamza Sheikh',
+            name: 'James Wilson',
             role: 'EMPLOYEE',
             avatar: 'https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?auto=format&fit=crop&w=256&q=80'
         },
         {
-            email: 'bilal@ems.com',
+            email: 'sophia@ems.com',
             password: 'password123',
-            name: 'Bilal Ahmed',
+            name: 'Sophia Taylor',
             role: 'EMPLOYEE',
             avatar: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=256&q=80'
         }
@@ -92,6 +104,7 @@ async function main() {
             where: { email: acc.email },
             update: {
                 name: acc.name,
+                password: hashedPassword,
                 role: acc.role,
                 avatar: acc.avatar,
                 ...(acc.banner && { banner: acc.banner })
@@ -118,7 +131,7 @@ async function main() {
         {
             name: 'Human Resources',
             description: 'Talent acquisition, onboarding, payroll, and employee culture.',
-            managerId: usersByEmail['ayesha@ems.com'].id
+            managerId: usersByEmail['emily@ems.com'].id
         },
         {
             name: 'Design & Product',
@@ -155,8 +168,8 @@ async function main() {
             position: 'Engineering Manager',
             salary: 125000,
             joinDate: new Date('2023-02-15'),
-            phone: '+92 300 1122334',
-            address: 'Lahore, Pakistan'
+            phone: '+1 (555) 234-5678',
+            address: 'New York, NY'
         },
         {
             email: 'employee@ems.com',
@@ -165,58 +178,58 @@ async function main() {
             position: 'Senior Frontend Developer',
             salary: 92000,
             joinDate: new Date('2023-07-01'),
-            phone: '+92 321 4455667',
-            address: 'Islamabad, Pakistan'
+            phone: '+1 (555) 345-6789',
+            address: 'San Francisco, CA'
         },
         {
-            email: 'ayesha@ems.com',
+            email: 'emily@ems.com',
             employeeId: 'EMP-103',
             department: 'Human Resources',
             position: 'HR Manager',
             salary: 98000,
             joinDate: new Date('2022-11-10'),
-            phone: '+92 333 7788990',
-            address: 'Karachi, Pakistan'
+            phone: '+1 (555) 456-7890',
+            address: 'Austin, TX'
         },
         {
-            email: 'usman@ems.com',
+            email: 'michael@ems.com',
             employeeId: 'EMP-104',
             department: 'Engineering',
             position: 'Backend Engineer',
             salary: 88000,
             joinDate: new Date('2024-01-20'),
-            phone: '+92 345 9988776',
-            address: 'Lahore, Pakistan'
+            phone: '+1 (555) 567-8901',
+            address: 'Seattle, WA'
         },
         {
-            email: 'zainab@ems.com',
+            email: 'olivia@ems.com',
             employeeId: 'EMP-105',
             department: 'Design & Product',
             position: 'Lead UI/UX Designer',
             salary: 95000,
             joinDate: new Date('2023-05-12'),
-            phone: '+92 312 6655443',
-            address: 'Islamabad, Pakistan'
+            phone: '+1 (555) 678-9012',
+            address: 'Boston, MA'
         },
         {
-            email: 'hamza@ems.com',
+            email: 'james@ems.com',
             employeeId: 'EMP-106',
             department: 'Sales & Marketing',
             position: 'Growth Specialist',
             salary: 72000,
             joinDate: new Date('2024-04-03'),
-            phone: '+92 301 2233445',
-            address: 'Karachi, Pakistan'
+            phone: '+1 (555) 789-0123',
+            address: 'Chicago, IL'
         },
         {
-            email: 'bilal@ems.com',
+            email: 'sophia@ems.com',
             employeeId: 'EMP-107',
             department: 'Design & Product',
             position: 'Product Analyst',
             salary: 79000,
             joinDate: new Date('2024-06-18'),
-            phone: '+92 334 5566778',
-            address: 'Lahore, Pakistan'
+            phone: '+1 (555) 890-1234',
+            address: 'Denver, CO'
         }
     ];
 
@@ -250,7 +263,6 @@ async function main() {
         });
         employeesByEmail[empDef.email] = emp;
 
-        // Ensure current year LeaveBalance exists
         await prisma.leaveBalance.upsert({
             where: {
                 employeeId_year: {
@@ -274,7 +286,7 @@ async function main() {
     for (let dayOffset = 13; dayOffset >= 1; dayOffset--) {
         const recordDate = daysAgo(dayOffset);
         const dayOfWeek = recordDate.getDay();
-        if (dayOfWeek === 0 || dayOfWeek === 6) continue; // skip weekends
+        if (dayOfWeek === 0 || dayOfWeek === 6) continue;
 
         for (let idx = 0; idx < empList.length; idx++) {
             const emp = empList[idx];
@@ -307,9 +319,9 @@ async function main() {
         }
     }
 
-    // Seed today's attendance for some teammates (leave Ali Raza / employee@ems.com ready to Check In live!)
+    // Seed today's attendance for some teammates (leave Daniel Brooks / employee@ems.com ready to Check In live!)
     const todayDate = daysAgo(0);
-    for (const email of ['manager@ems.com', 'ayesha@ems.com', 'usman@ems.com', 'zainab@ems.com']) {
+    for (const email of ['manager@ems.com', 'emily@ems.com', 'michael@ems.com', 'olivia@ems.com']) {
         const emp = employeesByEmail[email];
         const checkInTime = new Date(todayDate);
         checkInTime.setHours(9, 5, 0, 0);
@@ -330,9 +342,9 @@ async function main() {
         });
     }
 
-    // 5. Seed Sample Leave Requests (only if none exist yet)
+    // 5. Seed Sample Leave Requests (replace if fewer than 3 exist)
     const existingLeavesCount = await prisma.leaveRequest.count();
-    if (existingLeavesCount === 0) {
+    if (existingLeavesCount < 3) {
         await prisma.leaveRequest.createMany({
             data: [
                 {
@@ -341,7 +353,7 @@ async function main() {
                     startDate: daysFromNow(5),
                     endDate: daysFromNow(7),
                     days: 3,
-                    reason: 'Family trip to northern areas',
+                    reason: 'Annual family vacation',
                     status: 'PENDING'
                 },
                 {
@@ -350,22 +362,22 @@ async function main() {
                     startDate: daysAgo(10),
                     endDate: daysAgo(9),
                     days: 2,
-                    reason: 'Seasonal flu and rest',
+                    reason: 'Seasonal flu and recovery',
                     status: 'APPROVED',
                     approvedBy: usersByEmail['manager@ems.com'].id,
                     approvedAt: daysAgo(9)
                 },
                 {
-                    employeeId: employeesByEmail['usman@ems.com'].id,
+                    employeeId: employeesByEmail['michael@ems.com'].id,
                     leaveType: 'PERSONAL',
                     startDate: daysFromNow(3),
                     endDate: daysFromNow(4),
                     days: 2,
-                    reason: 'Attending sibling wedding ceremony',
+                    reason: 'Family event out of town',
                     status: 'PENDING'
                 },
                 {
-                    employeeId: employeesByEmail['zainab@ems.com'].id,
+                    employeeId: employeesByEmail['olivia@ems.com'].id,
                     leaveType: 'SICK',
                     startDate: daysAgo(4),
                     endDate: daysAgo(4),
@@ -376,12 +388,12 @@ async function main() {
                     approvedAt: daysAgo(4)
                 },
                 {
-                    employeeId: employeesByEmail['hamza@ems.com'].id,
+                    employeeId: employeesByEmail['james@ems.com'].id,
                     leaveType: 'EMERGENCY',
                     startDate: daysAgo(6),
                     endDate: daysAgo(5),
                     days: 2,
-                    reason: 'Urgent travel',
+                    reason: 'Urgent travel arrangement',
                     status: 'REJECTED',
                     approvedBy: usersByEmail['admin@ems.com'].id,
                     approvedAt: daysAgo(6)
@@ -391,9 +403,9 @@ async function main() {
     }
 
     console.log('Seed complete! Demo accounts:');
-    console.log('  Admin:    admin@ems.com / admin');
-    console.log('  Manager:  manager@ems.com / manager123');
-    console.log('  Employee: employee@ems.com / employee123');
+    console.log('  Admin:    admin@ems.com / admin (Alex Morgan)');
+    console.log('  Manager:  manager@ems.com / manager123 (Sarah Jenkins)');
+    console.log('  Employee: employee@ems.com / employee123 (Daniel Brooks)');
 }
 
 main()
