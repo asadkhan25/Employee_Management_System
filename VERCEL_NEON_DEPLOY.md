@@ -1,45 +1,51 @@
-# Vercel + Neon PostgreSQL Deployment Guide
+# Vercel Services + Neon PostgreSQL Deployment Guide
 
-This project is configured for a **unified Vercel deployment**:
-- **Frontend (`client/`)**: Built with Vite into `client/dist`
-- **Backend (`server/`)**: Exposed as a Vercel Serverless Function at `/api/*` via [`api/index.js`](./api/index.js)
+This project is configured using **Vercel Services** (in Beta on all Vercel plans) so both `client/` and `server/` deploy together in a single Vercel project:
+- **Frontend (`client` service)**: Vite React SPA served at `/`
+- **Backend (`server` service)**: Express API (`server/src/index.js`) served at `/api/*`
 - **Database**: Neon PostgreSQL via Prisma (`server/prisma/schema.prisma`)
 
 ---
 
-## 1. Connect Neon Database in Vercel
+## 1. Push & Import on Vercel
 
-1. Push your updated code to GitHub (`origin/main`).
-2. Go to [Vercel Dashboard](https://vercel.com/new) and import your repository `Employee_Management_System`.
-3. Keep the **Root Directory** as `.` (the repository root — `vercel.json` handles both `client` and `server`).
-4. Before or after creating the project, go to **Project Settings -> Storage** (or **Marketplace -> Neon**) and connect a **Neon Postgres** database to your Vercel project.
-   - Vercel's Neon integration will automatically inject `DATABASE_URL` into your project's Environment Variables.
+1. Commit and push the latest `vercel.json` to GitHub (`origin/main`).
+2. In the Vercel Import screen (`vercel.com/new`), click the **Refresh** button on the **Import multi-service project** card (or re-import `Employee_Management_System`).
+   - Vercel will read `vercel.json` and group `client` (Vite) and `server` (Express) into one project.
+3. Click **Deploy**.
 
 ---
 
-## 2. Configure Environment Variables in Vercel
+## 2. Connect Neon Database in Vercel
 
-In **Project Settings -> Environment Variables**, verify/add:
+1. Go to your Vercel Project -> **Storage** (or **Marketplace -> Neon**) and connect a **Neon Postgres** database.
+2. Vercel will automatically add `DATABASE_URL` to your project's Environment Variables.
+
+---
+
+## 3. Configure Environment Variables in Vercel
+
+In **Project Settings -> Environment Variables**, add:
 
 | Variable | Value |
 | :--- | :--- |
-| `DATABASE_URL` | Auto-set by Vercel Neon integration (or paste your Neon pooled connection string with `?sslmode=require`) |
+| `DATABASE_URL` | Auto-set by Vercel Neon integration (pooled URL with `?sslmode=require`) |
 | `JWT_SECRET` | A strong random secret string |
 | `CLOUDINARY_CLOUD_NAME` | Your Cloudinary cloud name |
 | `CLOUDINARY_API_KEY` | Your Cloudinary API key |
 | `CLOUDINARY_API_SECRET` | Your Cloudinary API secret |
 
-> Note: `VITE_API_URL` does **not** need to be set because the frontend defaults to `/api` on the same domain.
+> Note: `VITE_API_URL` does **not** need to be set because both services share one domain and the client defaults to `/api`.
 
 ---
 
-## 3. Push Prisma Schema & Seed Neon Database
+## 4. Push Prisma Schema & Seed Neon Database
 
-Once you have your Neon `DATABASE_URL`, run these commands once from your local machine (or via Vercel CLI `vercel env pull`) to create the tables and seed the default admin account:
+Once Neon is connected, copy your Neon `DATABASE_URL` and run once from `server/`:
 
 ```bash
 cd server
-# Temporarily point DATABASE_URL to your Neon connection string, or update server/.env
+$env:DATABASE_URL="PASTE_YOUR_NEON_DATABASE_URL_HERE"
 npx prisma db push
 npm run prisma:seed
 ```
@@ -50,8 +56,7 @@ Default seeded admin credentials (from `server/prisma/seed.js`):
 
 ---
 
-## 4. Deploy
+## 5. Redeploy & Verify
 
-Trigger a deployment in Vercel (or push to `main`). Once deployed:
-- Visit `https://<your-app>.vercel.app/api/health` to confirm `{"status":"ok","database":"connected"}`.
-- Open `https://<your-app>.vercel.app` to log in.
+1. Trigger a **Redeploy** in Vercel after setting environment variables.
+2. Open `https://<your-app>.vercel.app/api/health` and confirm `{"status":"ok","database":"connected"}`.
