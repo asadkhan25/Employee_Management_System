@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import axios from '../utils/axiosHelper';
+import axios, { resolveAssetUrl } from '../utils/axiosHelper';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import {
@@ -66,20 +66,23 @@ const Dashboard = () => {
 
 
 
-    const StatCard = ({ title, value, icon: Icon, color, bg, className, textMain, textSub }) => (
-        <div className={`rounded-2xl shadow-sm border p-6 flex flex-col hover:shadow-lg transition-all duration-300 group relative overflow-hidden ${className || 'bg-white dark:bg-[#0f172a]/90 dark:backdrop-blur-sm border-slate-100 dark:border-slate-700/50'}`}>
-            <div className="absolute top-0 right-0 w-24 h-24 bg-gradient-to-br from-transparent to-slate-50/10 rounded-bl-full -mr-4 -mt-4 opacity-50 group-hover:scale-110 transition-transform"></div>
-            <div className="flex items-center justify-between z-10">
-                <div className={`p-3 rounded-xl ${bg}`}>
-                    <Icon className={`w-6 h-6 ${color}`} />
+    const StatCard = ({ title, value, icon, color, bg, className, textMain, textSub }) => {
+        const IconComponent = icon;
+        return (
+            <div className={`rounded-2xl shadow-sm border p-6 flex flex-col hover:shadow-lg transition-all duration-300 group relative overflow-hidden ${className || 'bg-white dark:bg-[#0f172a]/90 dark:backdrop-blur-sm border-slate-100 dark:border-slate-700/50'}`}>
+                <div className="absolute top-0 right-0 w-24 h-24 bg-gradient-to-br from-transparent to-slate-50/10 rounded-bl-full -mr-4 -mt-4 opacity-50 group-hover:scale-110 transition-transform"></div>
+                <div className="flex items-center justify-between z-10">
+                    <div className={`p-3 rounded-xl ${bg}`}>
+                        <IconComponent className={`w-6 h-6 ${color}`} />
+                    </div>
+                </div>
+                <div className="mt-4 z-10">
+                    <h3 className={`text-3xl font-bold ${textMain || 'text-slate-800 dark:text-off-white text-glow'}`}>{loading ? '...' : value}</h3>
+                    <p className={`text-sm font-medium mt-1 ${textSub || 'text-slate-500 dark:text-slate-400'}`}>{title}</p>
                 </div>
             </div>
-            <div className="mt-4 z-10">
-                <h3 className={`text-3xl font-bold ${textMain || 'text-slate-800 dark:text-off-white text-glow'}`}>{loading ? '...' : value}</h3>
-                <p className={`text-sm font-medium mt-1 ${textSub || 'text-slate-500 dark:text-slate-400'}`}>{title}</p>
-            </div>
-        </div>
-    );
+        );
+    };
 
     return (
         <div className="p-6 space-y-8 max-w-[1600px] mx-auto">
@@ -87,16 +90,24 @@ const Dashboard = () => {
             {stats.isEmployee ? (
                 <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 mb-8">
                     {/* Combined Welcome Card (Span 3) */}
-                    <div className="lg:col-span-3 bg-gradient-to-r from-indigo-600 to-purple-600 rounded-2xl p-8 text-white shadow-xl relative overflow-hidden border border-indigo-500/30 flex flex-col justify-center min-h-[160px]">
+                    <div className="lg:col-span-3 rounded-2xl p-8 text-white shadow-xl relative overflow-hidden border border-indigo-500/30 flex flex-col justify-center min-h-[160px]"
+                        style={{
+                            background: user?.banner
+                                ? `linear-gradient(rgba(79, 70, 229, 0.8), rgba(147, 51, 234, 0.8)), url(${resolveAssetUrl(user.banner)}) center/cover no-repeat`
+                                : 'linear-gradient(to right, #4f46e5, #9333ea)'
+                        }}
+                    >
                         <div className="relative z-10 space-y-3">
-                            <h1 className="text-3xl font-bold">HELLO {user?.name}!</h1>
-                            <p className="text-indigo-50 text-lg leading-relaxed max-w-2xl">
+                            <h1 className="text-3xl font-bold text-white drop-shadow-md">HELLO {user?.name}!</h1>
+                            <p className="text-indigo-50 text-lg leading-relaxed max-w-2xl drop-shadow-sm">
                                 Welcome Back Here is your daily snapshot & You are currently logged in as an <strong>{stats.position || 'Employee'}</strong> in the <strong>{stats.departmentName}</strong> Department.
                             </p>
                         </div>
-                        <div className="absolute right-0 bottom-0 opacity-10">
-                            <BuildingOfficeIcon className="w-64 h-64 -mr-12 -mb-12" />
-                        </div>
+                        {!user?.banner && (
+                            <div className="absolute right-0 bottom-0 opacity-10">
+                                <BuildingOfficeIcon className="w-64 h-64 -mr-12 -mb-12" />
+                            </div>
+                        )}
                     </div>
 
                     {/* Date Widget (Span 1) */}
@@ -116,20 +127,24 @@ const Dashboard = () => {
                 </div>
             ) : (
                 /* Admin Header (Standard) */
-                <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-8">
-                    <div>
-                        <h1 className="text-3xl font-bold text-slate-800 dark:text-white tracking-tight">
-                            Hello, {user?.name}
-                        </h1>
-                        <p className="text-slate-500 dark:text-gray-400 mt-1">
+                <div className="rounded-2xl p-8 text-white shadow-xl relative overflow-hidden border border-indigo-500/30 flex flex-col justify-center min-h-[160px] mb-8"
+                    style={{
+                        background: user?.banner
+                            ? `linear-gradient(rgba(79, 70, 229, 0.8), rgba(147, 51, 234, 0.8)), url(${resolveAssetUrl(user.banner)}) center/cover no-repeat`
+                            : 'linear-gradient(to right, #4f46e5, #9333ea)'
+                    }}
+                >
+                    <div className="relative z-10 space-y-3">
+                        <h1 className="text-3xl font-bold text-white drop-shadow-md">HELLO {user?.name}!</h1>
+                        <p className="text-indigo-50 text-lg leading-relaxed max-w-2xl drop-shadow-sm">
                             Welcome back, here's what's happening today.
                         </p>
                     </div>
-                    <div className="flex items-center gap-3">
-                        <div className="px-4 py-2 bg-white border border-slate-200 text-slate-600 rounded-xl text-sm font-medium shadow-sm">
-                            {new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}
+                    {!user?.banner && (
+                        <div className="absolute right-0 bottom-0 opacity-10">
+                            <BuildingOfficeIcon className="w-64 h-64 -mr-12 -mb-12" />
                         </div>
-                    </div>
+                    )}
                 </div>
             )}
 
@@ -267,7 +282,9 @@ const Dashboard = () => {
                                         <YAxis hide />
                                         <Tooltip
                                             cursor={{ fill: '#f8fafc' }}
-                                            contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
+                                            contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)', backgroundColor: '#fff' }}
+                                            itemStyle={{ color: '#1e293b' }}
+                                            labelStyle={{ color: '#1e293b' }}
                                         />
                                         <Legend iconType="circle" wrapperStyle={{ paddingTop: '20px' }} />
                                         <Bar dataKey="present" name="Present" stackId="a" fill="url(#barGradPresent)" barSize={attendanceTimeframe === 'monthly' ? 8 : 32} />
@@ -284,7 +301,7 @@ const Dashboard = () => {
                     {/* 2. Quick Actions (Neon) - Employee Bottom */}
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                         <button
-                            onClick={() => window.location.href = '/attendance'}
+                            onClick={() => navigate('/attendance')}
                             className="p-6 rounded-2xl shadow-lg transform transition-all hover:scale-105 text-left group relative overflow-hidden"
                             style={{ background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)' }}
                         >
@@ -299,7 +316,7 @@ const Dashboard = () => {
                         </button>
 
                         <button
-                            onClick={() => window.location.href = '/leaves'}
+                            onClick={() => navigate('/leaves')}
                             className="p-6 rounded-2xl shadow-lg transform transition-all hover:scale-105 text-left group relative overflow-hidden"
                             style={{ background: 'linear-gradient(135deg, #ec4899 0%, #be185d 100%)' }}
                         >
@@ -314,7 +331,7 @@ const Dashboard = () => {
                         </button>
 
                         <button
-                            onClick={() => window.location.href = '/profile'}
+                            onClick={() => navigate('/profile')}
                             className="p-6 rounded-2xl shadow-lg transform transition-all hover:scale-105 text-left group relative overflow-hidden"
                             style={{ background: 'linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)' }}
                         >
@@ -397,8 +414,10 @@ const Dashboard = () => {
                                         <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: '#64748b', fontSize: 12 }} dy={10} />
                                         <YAxis axisLine={false} tickLine={false} tick={{ fill: '#64748b', fontSize: 12 }} />
                                         <Tooltip
-                                            contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
                                             cursor={{ fill: '#f8fafc' }}
+                                            contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)', backgroundColor: '#fff' }}
+                                            itemStyle={{ color: '#1e293b' }}
+                                            labelStyle={{ color: '#1e293b' }}
                                         />
                                         <Bar dataKey="present" name="Present" fill="url(#barGradPresent)" radius={[4, 4, 0, 0]} barSize={attendanceTimeframe === 'monthly' ? 12 : 32} />
                                         <Bar dataKey="absent" name="Absent" fill="url(#barGradAbsent)" radius={[4, 4, 0, 0]} barSize={attendanceTimeframe === 'monthly' ? 12 : 32} />
@@ -456,7 +475,8 @@ const Dashboard = () => {
                                             ))}
                                         </Pie>
                                         <Tooltip
-                                            contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
+                                            contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)', backgroundColor: '#fff' }}
+                                            itemStyle={{ color: '#1e293b' }}
                                         />
                                         <text x="50%" y="50%" textAnchor="middle" dominantBaseline="middle">
                                             <tspan x="50%" dy="-10" fontSize="26" fontWeight="bold" fill={theme === 'dark' ? '#fff' : '#1e293b'}>
@@ -498,7 +518,7 @@ const Dashboard = () => {
                     {/* Admin Quick Actions (Premium) */}
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-8">
                         {/* 1. Mark Attendance */}
-                        <div onClick={() => window.location.href = '/attendance'}
+                        <div onClick={() => navigate('/attendance')}
                             className="group relative overflow-hidden rounded-2xl p-6 cursor-pointer transition-all hover:scale-[1.02] shadow-xl"
                             style={{ background: 'linear-gradient(135deg, #4f46e5 0%, #312e81 100%)' }}>
                             <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:scale-110 transition-transform">
@@ -516,8 +536,9 @@ const Dashboard = () => {
                             </div>
                         </div>
 
+
                         {/* 2. Manage Employees */}
-                        <div onClick={() => window.location.href = '/employees'}
+                        <div onClick={() => navigate('/employees')}
                             className="group relative overflow-hidden rounded-2xl p-6 cursor-pointer transition-all hover:scale-[1.02] shadow-xl"
                             style={{ background: 'linear-gradient(135deg, #0f172a 0%, #334155 100%)' }}>
                             <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:scale-110 transition-transform">
@@ -536,7 +557,7 @@ const Dashboard = () => {
                         </div>
 
                         {/* 3. Leave Requests */}
-                        <div onClick={() => window.location.href = '/leaves'}
+                        <div onClick={() => navigate('/leaves')}
                             className="group relative overflow-hidden rounded-2xl p-6 cursor-pointer transition-all hover:scale-[1.02] shadow-xl"
                             style={{ background: 'linear-gradient(135deg, #be123c 0%, #881337 100%)' }}>
                             <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:scale-110 transition-transform">

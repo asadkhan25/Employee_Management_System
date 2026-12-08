@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useRef } from 'react';
-import axios from '../utils/axiosHelper';
+import axios, { resolveAssetUrl } from '../utils/axiosHelper';
 import { useAuth } from '../context/AuthContext';
 import {
     UserCircleIcon,
@@ -15,7 +15,7 @@ import {
 } from '@heroicons/react/24/outline';
 
 const Profile = () => {
-    const { user } = useAuth();
+    const { user, verifyUser } = useAuth();
     const [profile, setProfile] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
@@ -47,52 +47,67 @@ const Profile = () => {
     const handleBannerChange = async (e) => {
         const file = e.target.files[0];
         if (!file) return;
-        const formData = new FormData();
-        formData.append('banner', file);
-        await uploadImageRequest('/employees/profile/banner', formData, 'banner');
+        await performUpload('/employees/profile/banner', 'banner', file, 'banner');
     };
-
-    const handleBannerUrl = async () => {
-        const url = prompt("Enter Banner Image URL:");
-        if (!url) return;
-        await uploadImageRequest('/employees/profile/banner', { bannerUrl: url }, 'banner');
-    }
 
     const handleAvatarChange = async (e) => {
         const file = e.target.files[0];
         if (!file) return;
-        const formData = new FormData();
-        formData.append('avatar', file);
-        await uploadImageRequest('/employees/profile/avatar', formData, 'avatar');
+        await performUpload('/employees/profile/avatar', 'avatar', file, 'avatar');
     };
+
+    const performUpload = async (endpoint, key, file, stateField) => {
+        setUploadingBanner(true);
+        try {
+            const formData = new FormData();
+            formData.append(key, file);
+            const res = await axios.post(endpoint, formData);
+            if (res.data.success) {
+                updateProfileState(stateField, res.data[stateField]);
+            }
+        } catch (err) {
+            console.error("File upload error", err);
+            alert(err.response?.data?.error || "File upload failed");
+        } finally {
+            setUploadingBanner(false);
+        }
+    };
+
+    // --- REWRITTEN URL LOGIC ---
+    const handleBannerUrl = async () => {
+        const url = prompt("Enter Banner Image URL:");
+        if (!url) return;
+        await performUrlUpdate('/employees/profile/banner/url', { bannerUrl: url }, 'banner');
+    }
 
     const handleAvatarUrl = async () => {
         const url = prompt("Enter Avatar Image URL:");
         if (!url) return;
-        await uploadImageRequest('/employees/profile/avatar', { avatarUrl: url }, 'avatar');
+        await performUrlUpdate('/employees/profile/avatar/url', { avatarUrl: url }, 'avatar');
     }
 
-    const uploadImageRequest = async (endpoint, data, field) => {
+    const performUrlUpdate = async (endpoint, body, stateField) => {
         setUploadingBanner(true);
         try {
-            const res = await axios.post(endpoint, data, {
-                headers: { 'Content-Type': data instanceof FormData ? 'multipart/form-data' : 'application/json' }
-            });
-
+            const res = await axios.put(endpoint, body);
             if (res.data.success) {
-                if (profile) {
-                    setProfile({
-                        ...profile,
-                        user: { ...profile.user, [field]: res.data[field] }
-                    });
-                }
+                updateProfileState(stateField, res.data[stateField]);
             }
         } catch (err) {
-            console.error("Upload error", err);
-            const errorMsg = err.response?.data?.error || "Failed to upload";
-            alert(errorMsg);
+            console.error("URL update error", err);
+            alert(err.response?.data?.error || "URL update failed");
         } finally {
             setUploadingBanner(false);
+        }
+    }
+
+    const updateProfileState = async (field, value) => {
+        if (profile) {
+            setProfile(prev => ({
+                ...prev,
+                user: { ...prev.user, [field]: value }
+            }));
+            await verifyUser();
         }
     }
 
@@ -108,18 +123,25 @@ const Profile = () => {
 
     return (
         <div className="p-6 max-w-5xl mx-auto space-y-6">
+            {error && (
+                <div className="p-4 text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl dark:bg-red-900/20 dark:text-red-300 dark:border-red-800/50">
+                    {error}
+                </div>
+            )}
             {/* Header Card */}
             <div className="relative bg-white dark:bg-[#0f172a]/90 dark:backdrop-blur-sm rounded-3xl shadow-xl overflow-hidden border border-gray-100 dark:border-slate-700/50 group/banner">
                 {/* Banner Image or Gradient */}
-                <div className="h-48 w-full relative">
+                {/* Banner Image or Gradient */}
+                <div className="h-64 w-full relative">
                     {bannerUrl ? (
                         <img
-                            src={bannerUrl.startsWith('http') ? bannerUrl : `http://localhost:5000/${bannerUrl}`}
+                            src={resolveAssetUrl(bannerUrl)}
                             alt="Profile Banner"
+                            referrerPolicy="no-referrer"
                             className="w-full h-full object-cover object-center"
                         />
                     ) : (
-                        <div className="w-full h-full bg-gradient-to-r from-indigo-600 to-purple-600"></div>
+                        <div className="w-full h-full bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-600"></div>
                     )}
 
                     {/* Banner Upload Buttons */}
@@ -151,19 +173,20 @@ const Profile = () => {
                 </div>
 
                 <div className="px-8 pb-8">
-                    <div className="relative flex justify-between items-end -mt-16 mb-6">
+                    <div className="relative flex justify-between items-end -mt-20 mb-6">
                         <div className="flex items-end gap-6">
                             {/* Avatar Section */}
                             <div className="relative group/avatar">
-                                <div className="p-1 bg-white dark:bg-slate-800 rounded-full relative overflow-hidden">
+                                <div className="p-1 bg-white dark:bg-slate-800 rounded-full relative overflow-hidden shadow-2xl">
                                     {displayUser?.avatar ? (
                                         <img
-                                            src={displayUser.avatar.startsWith('http') ? displayUser.avatar : `http://localhost:5000/${displayUser.avatar}`}
+                                            src={resolveAssetUrl(displayUser.avatar)}
                                             alt="Profile"
-                                            className="w-32 h-32 rounded-full object-cover border-4 border-white dark:border-slate-800 shadow-lg"
+                                            referrerPolicy="no-referrer"
+                                            className="w-40 h-40 rounded-full object-cover border-4 border-white dark:border-slate-800"
                                         />
                                     ) : (
-                                        <div className="w-32 h-32 rounded-full bg-indigo-50 dark:bg-indigo-900/50 flex items-center justify-center text-4xl font-bold text-indigo-600 dark:text-indigo-400 border-4 border-white dark:border-slate-800 shadow-lg">
+                                        <div className="w-40 h-40 rounded-full bg-indigo-50 dark:bg-indigo-900/50 flex items-center justify-center text-4xl font-bold text-indigo-600 dark:text-indigo-400 border-4 border-white dark:border-slate-800">
                                             {displayUser?.name?.[0]?.toUpperCase()}
                                         </div>
                                     )}

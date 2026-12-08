@@ -1,8 +1,6 @@
-import { PrismaClient } from '@prisma/client';
+import prisma from '../lib/prisma.js';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
-
-const prisma = new PrismaClient();
 
 export const register = async (req, res) => {
     try {
@@ -20,28 +18,33 @@ export const register = async (req, res) => {
 
         const hashedPassword = await bcrypt.hash(password, 10);
 
+        const userRole = role || 'EMPLOYEE';
+        const parsedDeptId = departmentId && !isNaN(parseInt(departmentId)) ? parseInt(departmentId) : null;
+        const parsedSalary = salary !== '' && salary !== undefined && !isNaN(parseFloat(salary)) ? parseFloat(salary) : 0;
+        const parsedJoinDate = joinDate ? new Date(joinDate) : new Date();
+
         // Transaction to create User and optional Employee record
-        const result = await prisma.$transaction(async (prisma) => {
-            const user = await prisma.user.create({
+        const result = await prisma.$transaction(async (tx) => {
+            const user = await tx.user.create({
                 data: {
                     name,
                     email,
                     password: hashedPassword,
-                    role: role || 'EMPLOYEE',
+                    role: userRole,
                     avatar
                 }
             });
 
             // If role is EMPLOYEE or MANAGER, create Employee record
-            if (role === 'EMPLOYEE' || role === 'MANAGER') {
-                await prisma.employee.create({
+            if (userRole === 'EMPLOYEE' || userRole === 'MANAGER') {
+                await tx.employee.create({
                     data: {
                         userId: user.id,
                         employeeId: employeeId || `EMP-${Date.now()}`,
-                        departmentId: departmentId ? parseInt(departmentId) : null,
-                        position: position || (role === 'MANAGER' ? 'Manager' : 'Staff'),
-                        salary: salary ? parseFloat(salary) : 0,
-                        joinDate: joinDate ? new Date(joinDate) : new Date(),
+                        departmentId: parsedDeptId,
+                        position: position || (userRole === 'MANAGER' ? 'Manager' : 'Staff'),
+                        salary: parsedSalary,
+                        joinDate: isNaN(parsedJoinDate.getTime()) ? new Date() : parsedJoinDate,
                         phone: phone || null,
                         address: address || null
                     }
@@ -82,7 +85,7 @@ export const login = async (req, res) => {
         return res.status(200).json({
             success: true,
             token,
-            user: { id: user.id, name: user.name, role: user.role, avatar: user.avatar }
+            user: { id: user.id, name: user.name, role: user.role, avatar: user.avatar, banner: user.banner }
         });
 
     } catch (error) {

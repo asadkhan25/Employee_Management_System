@@ -1,6 +1,7 @@
 import express from 'express';
 import {
     getDepartments,
+    getPublicDepartments,
     getDepartmentById,
     createDepartment,
     updateDepartment,
@@ -11,6 +12,7 @@ import { authMiddleware } from '../middleware/auth.middleware.js';
 
 const router = express.Router();
 
+router.get('/public', getPublicDepartments);
 router.get('/', authMiddleware, getDepartments);
 router.get('/:id', authMiddleware, getDepartmentById);
 router.get('/:id/employees', authMiddleware, getDeptEmployees);

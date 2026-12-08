@@ -10,6 +10,7 @@ import {
     XMarkIcon
 } from '@heroicons/react/24/outline';
 import { useAuth } from '../../context/AuthContext';
+import { resolveAssetUrl } from '../../utils/axiosHelper';
 
 const Sidebar = ({ isOpen, setIsOpen }) => {
     const { user } = useAuth();
@@ -103,7 +104,7 @@ const Sidebar = ({ isOpen, setIsOpen }) => {
                     <div className="relative">
                         {user?.avatar ? (
                             <img
-                                src={user.avatar.startsWith('http') ? user.avatar : `http://localhost:5000/${user.avatar}`}
+                                src={resolveAssetUrl(user.avatar)}
                                 alt="Profile"
                                 className="w-10 h-10 rounded-full object-cover border-2 border-slate-700 group-hover:border-indigo-500 transition-colors"
                             />

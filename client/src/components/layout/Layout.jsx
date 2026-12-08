@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
-import { Outlet, Navigate } from 'react-router-dom';
+import { Outlet, Navigate, Link } from 'react-router-dom';
 import Sidebar from './Sidebar';
 import Footer from './Footer';
 import ThemeToggle from '../ThemeToggle';
 import { useAuth } from '../../context/AuthContext';
-import { useTheme } from '../../context/ThemeContext';
+import { resolveAssetUrl } from '../../utils/axiosHelper';
 import { ArrowRightOnRectangleIcon, Bars3Icon } from '@heroicons/react/24/outline';
 
 const Layout = () => {
@@ -47,14 +47,14 @@ const Layout = () => {
                         <div className="hidden md:flex items-center gap-2 mr-4">
                             {['admin', 'manager'].includes(user?.role?.toLowerCase()) && (
                                 <div className="hidden md:block">
-                                    <a href="/signup" className="px-3 py-1.5 text-sm font-medium text-gray-600 hover:text-indigo-600 bg-gray-50 hover:bg-indigo-50 rounded-lg transition-colors">
+                                    <Link to="/signup" className="px-3 py-1.5 text-sm font-medium text-gray-600 hover:text-indigo-600 bg-gray-50 hover:bg-indigo-50 rounded-lg transition-colors">
                                         Register User
-                                    </a>
+                                    </Link>
                                 </div>
                             )}
-                            <a href="/login" className="px-3 py-1.5 text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg transition-colors shadow-sm shadow-indigo-200">
+                            <Link to="/login" className="px-3 py-1.5 text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg transition-colors shadow-sm shadow-indigo-200">
                                 Login
-                            </a>
+                            </Link>
                         </div>
                         <div className="h-8 w-[1px] bg-gray-200 dark:bg-slate-700 hidden md:block"></div>
                         <div className="text-sm text-right hidden md:block">
@@ -64,7 +64,7 @@ const Layout = () => {
                         <div className="relative group">
                             {user?.avatar ? (
                                 <img
-                                    src={user.avatar.startsWith('http') ? user.avatar : `http://localhost:5000/${user.avatar}`}
+                                    src={resolveAssetUrl(user.avatar)}
                                     alt="Profile"
                                     className="w-10 h-10 rounded-full object-cover border-2 border-indigo-100 hover:border-indigo-500 transition-colors"
                                 />

@@ -1,5 +1,6 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
-import axios from 'axios';
+/* eslint-disable react-refresh/only-export-components */
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import axios from '../utils/axiosHelper';
 
 const AuthContext = createContext();
 
@@ -9,53 +10,73 @@ export const AuthProvider = ({ children }) => {
     const [user, setUser] = useState(null);
     const [loading, setLoading] = useState(true);
 
+    const verifyUser = useCallback(async () => {
+        const token = localStorage.getItem('token');
+        if (token) {
+            try {
+                const response = await axios.get('/auth/verify');
+                if (response.data.success) {
+                    setUser(response.data.user);
+                } else {
+                    setUser(null);
+                    localStorage.removeItem('token');
+                }
+            } catch {
+                setUser(null);
+                localStorage.removeItem('token');
+            }
+        }
+        setLoading(false);
+    }, []);
+
     useEffect(() => {
-        const verifyUser = async () => {
+        let active = true;
+        const initAuth = async () => {
             const token = localStorage.getItem('token');
             if (token) {
                 try {
-                    const response = await axios.get('http://localhost:3000/api/auth/verify', {
-                        headers: {
-                            Authorization: `Bearer ${token}`
-                        }
-                    });
+                    const response = await axios.get('/auth/verify');
+                    if (!active) return;
                     if (response.data.success) {
                         setUser(response.data.user);
                     } else {
                         setUser(null);
-                        localStorage.removeItem('token')
+                        localStorage.removeItem('token');
                     }
-                } catch (error) {
+                } catch {
+                    if (!active) return;
                     setUser(null);
-                    localStorage.removeItem('token')
+                    localStorage.removeItem('token');
                 }
             }
-            setLoading(false);
+            if (active) setLoading(false);
         };
-
-        verifyUser();
+        initAuth();
+        return () => {
+            active = false;
+        };
     }, []);
 
     const login = async (email, password) => {
         try {
-            const response = await axios.post('http://localhost:3000/api/auth/login', { email, password });
+            const response = await axios.post('/auth/login', { email, password });
             if (response.data.success) {
                 setUser(response.data.user);
-                localStorage.setItem('token', response.data.token)
+                localStorage.setItem('token', response.data.token);
             }
             return response.data;
         } catch (error) {
-            return { success: false, error: error.response?.data?.error || "Login Failed" }
+            return { success: false, error: error.response?.data?.error || "Login Failed" };
         }
-    }
+    };
 
     const logout = () => {
         setUser(null);
         localStorage.removeItem('token');
-    }
+    };
 
     return (
-        <AuthContext.Provider value={{ user, login, logout, loading }}>
+        <AuthContext.Provider value={{ user, login, logout, loading, verifyUser }}>
             {!loading && children}
         </AuthContext.Provider>
     );

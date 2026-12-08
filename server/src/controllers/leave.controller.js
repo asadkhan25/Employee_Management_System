@@ -1,6 +1,4 @@
-import { PrismaClient } from '@prisma/client';
-
-const prisma = new PrismaClient();
+import prisma from '../lib/prisma.js';
 
 export const getLeaves = async (req, res) => {
     try {
@@ -46,11 +44,17 @@ export const getLeaveById = async (req, res) => {
 export const createLeave = async (req, res) => {
     try {
         const { employeeId, leaveType, startDate, endDate, reason } = req.body;
+        if (!employeeId || !leaveType || !startDate || !endDate) {
+            return res.status(400).json({ success: false, error: "Missing required leave fields" });
+        }
         const normalizedLeaveType = leaveType.toUpperCase();
 
         // Calculate days difference
         const start = new Date(startDate);
         const end = new Date(endDate);
+        if (isNaN(start.getTime()) || isNaN(end.getTime())) {
+            return res.status(400).json({ success: false, error: "Invalid start or end date" });
+        }
         const diffTime = Math.abs(end - start);
         const days = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
 
@@ -58,8 +62,8 @@ export const createLeave = async (req, res) => {
             data: {
                 employeeId: parseInt(employeeId),
                 leaveType: normalizedLeaveType,
-                startDate: new Date(startDate),
-                endDate: new Date(endDate),
+                startDate: start,
+                endDate: end,
                 days,
                 reason,
                 status: 'PENDING'
@@ -229,8 +233,6 @@ export const getLeaveBalance = async (req, res) => {
                 rejectedRequests
             }
         });
-
-        return res.status(200).json({ success: true, data: balance || { sickLeave: 0, vacationLeave: 0, personalLeave: 0 } });
     } catch (e) {
         return res.status(500).json({ success: false, error: e.message });
     }

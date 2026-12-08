@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import axios from '../utils/axiosHelper';
 import { useAuth } from '../context/AuthContext';
@@ -27,11 +27,7 @@ const Leaves = () => {
 
     const isManagerOrAdmin = user?.role === 'ADMIN' || user?.role === 'MANAGER';
 
-    useEffect(() => {
-        fetchData();
-    }, []);
-
-    const fetchData = async () => {
+    const fetchData = useCallback(async () => {
         try {
             const [balanceRes, leavesRes] = await Promise.all([
                 axios.get('/leaves/my-balance').catch(() => ({ data: { success: false } })),
@@ -43,7 +39,7 @@ const Leaves = () => {
             if (leavesRes.data.success) {
                 const allLeaves = leavesRes.data.data;
                 if (!isManagerOrAdmin) {
-                    setLeaves(allLeaves.filter(l => l.employee?.user?.name === user.name));
+                    setLeaves(allLeaves.filter(l => l.employee?.user?.name === user?.name));
                 } else {
                     setLeaves(allLeaves);
                 }
@@ -53,7 +49,11 @@ const Leaves = () => {
         } finally {
             setLoading(false);
         }
-    };
+    }, [isManagerOrAdmin, user?.name]);
+
+    useEffect(() => {
+        fetchData();
+    }, [fetchData]);
 
     const handleSubmit = async (e) => {
         e.preventDefault();

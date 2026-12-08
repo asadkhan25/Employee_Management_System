@@ -1,0 +1,15 @@
+node_modules
+**/node_modules
+.vercel
+.env
+**/.env
+client/dist
+server/uploads
+server/*.log
+server/*.txt
+server/test-*.js
+server/verify*.js
+server/debug-*.js
+server/fix_avatars*.js
+server/check_*.js
+server/sync_managers.js

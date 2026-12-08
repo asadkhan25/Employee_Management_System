@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import axios from '../utils/axiosHelper';
 import { useAuth } from '../context/AuthContext';
 import { ClockIcon, CalendarDaysIcon, CheckCircleIcon, XCircleIcon } from '@heroicons/react/24/outline';
@@ -11,13 +11,13 @@ const Attendance = () => {
 
     const [currentTime, setCurrentTime] = useState(new Date());
 
-    useEffect(() => {
-        fetchAttendance();
-        const timer = setInterval(() => setCurrentTime(new Date()), 1000);
-        return () => clearInterval(timer);
+    const checkTodayStatus = useCallback((records) => {
+        const todayStr = new Date().toDateString();
+        const record = records.find(r => !r.checkOut || new Date(r.date).toDateString() === todayStr);
+        setTodayRecord(record);
     }, []);
 
-    const fetchAttendance = async () => {
+    const fetchAttendance = useCallback(async () => {
         try {
             const res = await axios.get(`/attendance/my-records?_=${Date.now()}`);
             if (res.data.success) {
@@ -29,15 +29,13 @@ const Attendance = () => {
         } finally {
             setLoading(false);
         }
-    };
+    }, [checkTodayStatus]);
 
-    const checkTodayStatus = (records) => {
-        const todayStr = new Date().toDateString();
-        // Priority: Find a record that has NO checkOut time (Active Session)
-        // Secondary: Find a record for today (in case completed)
-        const record = records.find(r => !r.checkOut || new Date(r.date).toDateString() === todayStr);
-        setTodayRecord(record);
-    };
+    useEffect(() => {
+        fetchAttendance();
+        const timer = setInterval(() => setCurrentTime(new Date()), 1000);
+        return () => clearInterval(timer);
+    }, [fetchAttendance]);
 
     const handleCheckIn = async () => {
         try {

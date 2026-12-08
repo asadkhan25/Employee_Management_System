@@ -31,7 +31,7 @@ const Signup = () => {
     useEffect(() => {
         const fetchDepartments = async () => {
             try {
-                const res = await axios.get('/departments');
+                const res = await axios.get('/departments/public');
                 if (res.data.success) setDepartments(res.data.data);
             } catch (err) { console.error("Failed to fetch departments", err); }
         };

@@ -1,13 +1,28 @@
-import { PrismaClient } from '@prisma/client';
+import prisma from '../lib/prisma.js';
 
-const prisma = new PrismaClient();
+const toDateKey = (date) => date.toISOString().split('T')[0];
 
 export const getDashboardStats = async (req, res) => {
     try {
         const { role, id: userId } = req.user;
+        const timeframe = req.query.timeframe || 'weekly';
+        const daysToFetch = timeframe === 'monthly' ? 30 : 7;
+
+        const startDate = new Date();
+        startDate.setDate(startDate.getDate() - (daysToFetch - 1));
+        startDate.setHours(0, 0, 0, 0);
+
+        const endDate = new Date();
+        endDate.setDate(endDate.getDate() + 1);
+        endDate.setHours(0, 0, 0, 0);
+
+        const dates = Array.from({ length: daysToFetch }, (_, i) => {
+            const d = new Date(startDate);
+            d.setDate(startDate.getDate() + i);
+            return d;
+        });
 
         if (role === 'EMPLOYEE') {
-            // --- Employee Specific Dashboard ---
             const employee = await prisma.employee.findUnique({
                 where: { userId },
                 include: { department: true }
@@ -18,152 +33,85 @@ export const getDashboardStats = async (req, res) => {
             }
 
             const deptName = employee.department?.name || 'Unassigned';
-            const deptId = employee.departmentId;
 
-            // 1. Attendance Stats
-            const totalPresent = await prisma.attendance.count({
-                where: {
-                    employeeId: employee.id,
-                    status: 'PRESENT'
-                }
-            });
+            const [totalPresent, totalAbsent, approvedLeaves, pendingLeaves, rangeRecords] = await Promise.all([
+                prisma.attendance.count({ where: { employeeId: employee.id, status: 'PRESENT' } }),
+                prisma.attendance.count({ where: { employeeId: employee.id, status: 'ABSENT' } }),
+                prisma.leaveRequest.count({ where: { employeeId: employee.id, status: 'APPROVED' } }),
+                prisma.leaveRequest.count({ where: { employeeId: employee.id, status: 'PENDING' } }),
+                prisma.attendance.findMany({
+                    where: {
+                        employeeId: employee.id,
+                        date: { gte: startDate, lt: endDate }
+                    }
+                })
+            ]);
 
-            const totalAbsent = await prisma.attendance.count({
-                where: {
-                    employeeId: employee.id,
-                    status: 'ABSENT'
-                }
-            });
+            const recordByDate = new Map(rangeRecords.map((r) => [toDateKey(new Date(r.date)), r]));
 
-            // 2. Leave Stats
-            const approvedLeaves = await prisma.leaveRequest.count({
-                where: {
-                    employeeId: employee.id,
-                    status: 'APPROVED'
-                }
-            });
-
-            const pendingLeaves = await prisma.leaveRequest.count({
-                where: {
-                    employeeId: employee.id,
-                    status: 'PENDING'
-                }
+            const weeklyAttendance = dates.map((date) => {
+                const record = recordByDate.get(toDateKey(date));
+                return {
+                    name: date.toLocaleDateString('en-US', {
+                        weekday: 'short',
+                        day: timeframe === 'monthly' ? 'numeric' : undefined
+                    }),
+                    present: record && record.status === 'PRESENT' ? 1 : 0,
+                    late: record && record.status === 'LATE' ? 1 : 0,
+                    absent: !record || record.status === 'ABSENT' ? 1 : 0,
+                    status: record ? record.status : 'ABSENT'
+                };
             });
 
             return res.status(200).json({
                 success: true,
                 data: {
                     isEmployee: true,
+                    position: employee.position || 'Employee',
                     departmentName: deptName,
-                    // Metrics for Cards
                     daysPresent: totalPresent,
                     daysAbsent: totalAbsent,
-                    approvedLeaves: approvedLeaves,
-                    pendingLeaves: pendingLeaves,
-                    // Data for Pie Chart
+                    approvedLeaves,
+                    pendingLeaves,
                     departmentData: [
                         { name: 'Present', value: totalPresent },
                         { name: 'Absent', value: totalAbsent },
                         { name: 'Leave', value: approvedLeaves }
                     ],
-                    weeklyAttendance: await Promise.all(Array.from({ length: req.query.timeframe === 'monthly' ? 30 : 7 }, (_, i) => {
-                        const days = req.query.timeframe === 'monthly' ? 30 : 7;
-
-                        const d = new Date();
-                        d.setDate(d.getDate() - (days - 1 - i));
-                        d.setHours(0, 0, 0, 0);
-                        return d;
-                    }).map(async (date) => {
-                        const nextDay = new Date(date);
-                        nextDay.setDate(date.getDate() + 1);
-
-                        const record = await prisma.attendance.findFirst({
-                            where: {
-                                employeeId: employee.id,
-                                date: { gte: date, lt: nextDay }
-                            }
-                        });
-
-                        return {
-                            name: date.toLocaleDateString('en-US', { weekday: 'short', day: req.query.timeframe === 'monthly' ? 'numeric' : undefined }),
-                            present: record && record.status === 'PRESENT' ? 1 : 0,
-                            late: record && record.status === 'LATE' ? 1 : 0,
-                            absent: !record || record.status === 'ABSENT' ? 1 : 0,
-                            status: record ? record.status : 'ABSENT'
-                        };
-                    }))
+                    weeklyAttendance
                 }
             });
-
         } else {
-            // --- Admin/Manager Dashboard (Existing Logic) ---
-            const totalEmployees = await prisma.employee.count();
-            const totalDepartments = await prisma.department.count();
-
             const today = new Date();
             today.setHours(0, 0, 0, 0);
 
-            const attendanceToday = await prisma.attendance.count({
-                where: {
-                    date: today,
-                    status: 'PRESENT'
-                }
-            });
-
-            const pendingLeaves = await prisma.leaveRequest.count({
-                where: {
-                    status: 'PENDING'
-                }
-            });
-
-            // Department Split
-            const deptStats = await prisma.department.findMany({
-                include: { _count: { select: { employees: true } } }
-            });
-            const departmentData = deptStats.map(d => ({ name: d.name, value: d._count.employees }));
-
-            // Attendance History (Dynamic Timeframe)
-            const timeframe = req.query.timeframe || 'weekly'; // 'weekly' or 'monthly'
-            const daysToFetch = timeframe === 'monthly' ? 30 : 7;
-            const attendanceHistory = [];
-
-            // We use Promise.all for parallel execution to speed up 30 queries
-            const datePromises = [];
-            for (let i = daysToFetch - 1; i >= 0; i--) {
-                const d = new Date();
-                d.setDate(d.getDate() - i);
-                d.setHours(0, 0, 0, 0);
-                datePromises.push(d);
-            }
-
-            const historyData = await Promise.all(datePromises.map(async (date) => {
-                const dayName = date.toLocaleDateString('en-US', { weekday: 'short', day: 'numeric' }); // e.g. "Mon 12"
-
-                const presentCount = await prisma.attendance.count({
+            const [totalEmployees, totalDepartments, attendanceToday, pendingLeaves, deptStats, presentRecords] = await Promise.all([
+                prisma.employee.count(),
+                prisma.department.count(),
+                prisma.attendance.count({ where: { date: today, status: 'PRESENT' } }),
+                prisma.leaveRequest.count({ where: { status: 'PENDING' } }),
+                prisma.department.findMany({ include: { _count: { select: { employees: true } } } }),
+                prisma.attendance.groupBy({
+                    by: ['date'],
                     where: {
-                        date: date,
+                        date: { gte: startDate, lt: endDate },
                         status: 'PRESENT'
-                    }
-                });
+                    },
+                    _count: { status: true }
+                })
+            ]);
 
-                // We could also fetch Absent count if we assume total employees - present = absent, but keeping it simple for now based on existing logic
-                // The existing logic used separate counts? No, existing code didn't assign absent explicitly in the loop shown in previous ViewFile (it was cut off or simple). 
-                // Let's assume we want "absent" too if the chart expects it.
-                // The Dashboard.jsx uses `dataKey="absent"`.
+            const departmentData = deptStats.map((d) => ({ name: d.name, value: d._count.employees }));
+            const presentByDate = new Map(presentRecords.map((r) => [toDateKey(new Date(r.date)), r._count.status]));
 
-                // Optimized: Get total active employees for that day (approximate as current total)
-                // const absentCount = totalEmployees - presentCount; 
-                // However, let's stick closer to the existing pattern or improve it.
-                // Since user wants "Neon" and "Monthly", showing just Present/Absent bars is fine.
-
+            const weeklyAttendance = dates.map((date) => {
+                const presentCount = presentByDate.get(toDateKey(date)) || 0;
                 return {
-                    name: dayName,
+                    name: date.toLocaleDateString('en-US', { weekday: 'short', day: 'numeric' }),
                     present: presentCount,
-                    absent: Math.max(0, totalEmployees - presentCount) // Simple approximation
+                    absent: Math.max(0, totalEmployees - presentCount)
                 };
-            }));
-
-            const weeklyAttendance = historyData;
+            });
 
             return res.status(200).json({
                 success: true,
@@ -197,7 +145,7 @@ export const getAttendanceSummary = async (req, res) => {
     } catch (error) {
         return res.status(500).json({ success: false, error: error.message });
     }
-}
+};
 
 export const getDepartmentStats = async (req, res) => {
     try {
@@ -209,7 +157,7 @@ export const getDepartmentStats = async (req, res) => {
             }
         });
 
-        const formatted = stats.map(dept => ({
+        const formatted = stats.map((dept) => ({
             name: dept.name,
             count: dept._count.employees
         }));
@@ -218,4 +166,4 @@ export const getDepartmentStats = async (req, res) => {
     } catch (error) {
         return res.status(500).json({ success: false, error: error.message });
     }
-}
+};

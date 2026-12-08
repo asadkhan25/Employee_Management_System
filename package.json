@@ -1,0 +1,12 @@
+{
+  "name": "employee-management-system",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev:server": "npm run dev --prefix server",
+    "dev:client": "npm run dev --prefix client",
+    "build": "npx --prefix server prisma generate --schema=server/prisma/schema.prisma && npm run build --prefix client",
+    "lint": "npm run lint --prefix client"
+  }
+}

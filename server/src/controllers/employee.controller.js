@@ -1,7 +1,5 @@
-import { PrismaClient } from '@prisma/client';
+import prisma from '../lib/prisma.js';
 import bcrypt from 'bcrypt';
-
-const prisma = new PrismaClient();
 
 export const getEmployees = async (req, res) => {
     try {
@@ -94,8 +92,6 @@ export const createEmployee = async (req, res) => {
             employeeId, departmentId, position, salary, joinDate, phone, address
         } = req.body;
 
-        console.log("Create Employee Body:", req.body);
-
         let avatar = req.file ? req.file.path : null;
         if (!avatar && req.body.avatarUrl) {
             avatar = req.body.avatarUrl;
@@ -108,9 +104,14 @@ export const createEmployee = async (req, res) => {
         }
 
         const hashedPassword = await bcrypt.hash(password, 10);
+        const parsedDeptId = departmentId && !isNaN(parseInt(departmentId)) ? parseInt(departmentId) : null;
+        const parsedSalary = salary !== '' && salary !== undefined && salary !== null && !isNaN(parseFloat(salary))
+            ? parseFloat(salary)
+            : null;
+        const parsedJoinDate = joinDate ? new Date(joinDate) : new Date();
 
-        const result = await prisma.$transaction(async (prisma) => {
-            const user = await prisma.user.create({
+        const result = await prisma.$transaction(async (tx) => {
+            const user = await tx.user.create({
                 data: {
                     name,
                     email,
@@ -120,23 +121,23 @@ export const createEmployee = async (req, res) => {
                 }
             });
 
-            const employee = await prisma.employee.create({
+            const employee = await tx.employee.create({
                 data: {
                     userId: user.id,
-                    employeeId,
-                    departmentId: departmentId ? parseInt(departmentId) : null,
-                    position,
-                    salary: salary ? parseFloat(salary) : null,
-                    joinDate: new Date(joinDate),
-                    phone,
-                    address
+                    employeeId: employeeId || `EMP-${Date.now()}`,
+                    departmentId: parsedDeptId,
+                    position: position || null,
+                    salary: parsedSalary,
+                    joinDate: isNaN(parsedJoinDate.getTime()) ? new Date() : parsedJoinDate,
+                    phone: phone || null,
+                    address: address || null
                 }
             });
 
-            // Auto-assign as Department Manager if role is MANAGER
-            if ((role === 'MANAGER' || role === 'ADMIN') && departmentId) {
-                await prisma.department.update({
-                    where: { id: parseInt(departmentId) },
+            // Auto-assign as Department Manager if role is MANAGER/ADMIN
+            if ((role === 'MANAGER' || role === 'ADMIN') && parsedDeptId) {
+                await tx.department.update({
+                    where: { id: parsedDeptId },
                     data: { managerId: user.id }
                 });
             }
@@ -158,58 +159,61 @@ export const updateEmployee = async (req, res) => {
             departmentId, position, salary, status, phone, address
         } = req.body;
 
-        console.log(`UpdateEmployee ID: ${id}, Body:`, req.body);
-        console.log(`UpdateEmployee File:`, req.file);
-
         let avatar = req.file ? req.file.path : undefined;
         if (!avatar && req.body.avatarUrl) {
             avatar = Array.isArray(req.body.avatarUrl) ? req.body.avatarUrl[0] : req.body.avatarUrl;
         }
-        console.log(`Resolved Avatar:`, avatar);
 
-        const employee = await prisma.employee.findUnique({ where: { id: parseInt(id) } });
+        const employee = await prisma.employee.findUnique({
+            where: { id: parseInt(id) },
+            include: { user: { select: { role: true } } }
+        });
         if (!employee) return res.status(404).json({ success: false, error: "Employee not found" });
 
-        await prisma.$transaction(async (prisma) => {
+        const parsedDeptId = departmentId && !isNaN(parseInt(departmentId)) ? parseInt(departmentId) : null;
+        const parsedSalary = salary !== '' && salary !== undefined && salary !== null && !isNaN(parseFloat(salary))
+            ? parseFloat(salary)
+            : undefined;
+
+        await prisma.$transaction(async (tx) => {
             // Update User
             const userData = {
-                name,
-                email,
-                role,
+                ...(name !== undefined && { name }),
+                ...(email !== undefined && { email }),
+                ...(role !== undefined && { role }),
                 ...(avatar && { avatar })
             };
 
             if (password && password.trim() !== "") {
-                console.log(`Updating password for user ${employee.userId}`);
                 userData.password = await bcrypt.hash(password, 10);
             }
 
-            if (Object.keys(userData).length > 0) {
-                await prisma.user.update({
+            if (employee.userId && Object.keys(userData).length > 0) {
+                await tx.user.update({
                     where: { id: employee.userId },
                     data: userData
                 });
             }
 
             // Update Employee
-            await prisma.employee.update({
+            await tx.employee.update({
                 where: { id: parseInt(id) },
                 data: {
-                    departmentId: departmentId ? parseInt(departmentId) : null,
-                    position,
-                    salary: salary ? parseFloat(salary) : undefined,
-                    status,
-                    phone,
-                    address
+                    ...(departmentId !== undefined && { departmentId: parsedDeptId }),
+                    ...(position !== undefined && { position }),
+                    ...(parsedSalary !== undefined && { salary: parsedSalary }),
+                    ...(status !== undefined && { status }),
+                    ...(phone !== undefined && { phone }),
+                    ...(address !== undefined && { address })
                 }
             });
 
             // Auto-assign as Department Manager if role is MANAGER/ADMIN and department is set
-            if (departmentId) {
+            if (parsedDeptId && employee.userId) {
                 const updatedUserRole = role || employee.user?.role;
                 if (updatedUserRole === 'MANAGER' || updatedUserRole === 'ADMIN') {
-                    await prisma.department.update({
-                        where: { id: parseInt(departmentId) },
+                    await tx.department.update({
+                        where: { id: parsedDeptId },
                         data: { managerId: employee.userId }
                     });
                 }
@@ -232,9 +236,15 @@ export const deleteEmployee = async (req, res) => {
         }
 
         // Deleting User will cascade delete Employee (as per schema)
-        await prisma.user.delete({
-            where: { id: employee.userId }
-        });
+        if (employee.userId) {
+            await prisma.user.delete({
+                where: { id: employee.userId }
+            });
+        } else {
+            await prisma.employee.delete({
+                where: { id: employee.id }
+            });
+        }
 
         return res.status(200).json({ success: true, message: "Employee deleted successfully" });
     } catch (error) {
@@ -254,7 +264,23 @@ export const getEmployeeProfile = async (req, res) => {
         });
 
         if (!employee) {
-            return res.status(404).json({ success: false, error: "Employee profile not found" });
+            const user = await prisma.user.findUnique({
+                where: { id: parseInt(userId) },
+                select: { id: true, name: true, email: true, role: true, avatar: true, banner: true, createdAt: true }
+            });
+            if (!user) {
+                return res.status(404).json({ success: false, error: "User not found" });
+            }
+            return res.status(200).json({
+                success: true,
+                data: {
+                    userId: user.id,
+                    position: user.role === 'ADMIN' ? 'System Administrator' : 'Staff',
+                    department: null,
+                    joinDate: user.createdAt,
+                    user
+                }
+            });
         }
 
         return res.status(200).json({ success: true, data: employee });
@@ -269,10 +295,14 @@ export const uploadBanner = async (req, res) => {
         let bannerPath;
 
         if (req.file) {
-            bannerPath = req.file.path; // Cloudinary URL
+            console.log("UploadBanner File:", req.file);
+            bannerPath = req.file.path; // Use the path provided by storage engine (URL for Cloudinary)
+            console.log("UploadBanner Path:", bannerPath);
         } else if (req.body.bannerUrl) {
+            console.log("UploadBanner URL Body:", req.body);
             bannerPath = req.body.bannerUrl;
         } else {
+            console.log("UploadBanner: No file or URL provided. Body:", req.body);
             return res.status(400).json({ success: false, error: "No image provided" });
         }
 
@@ -293,7 +323,7 @@ export const uploadAvatar = async (req, res) => {
         let avatarPath;
 
         if (req.file) {
-            avatarPath = req.file.path; // Cloudinary URL
+            avatarPath = req.file.path; // Use the path provided by storage engine
         } else if (req.body.avatarUrl) {
             avatarPath = req.body.avatarUrl;
         } else {
@@ -306,6 +336,46 @@ export const uploadAvatar = async (req, res) => {
         });
 
         return res.status(200).json({ success: true, message: "Avatar updated", avatar: avatarPath });
+    } catch (error) {
+        return res.status(500).json({ success: false, error: error.message });
+    }
+};
+
+export const updateBannerUrl = async (req, res) => {
+    try {
+        const userId = req.user.id;
+        const { bannerUrl } = req.body;
+
+        if (!bannerUrl) {
+            return res.status(400).json({ success: false, error: "No URL provided" });
+        }
+
+        await prisma.user.update({
+            where: { id: userId },
+            data: { banner: bannerUrl }
+        });
+
+        return res.status(200).json({ success: true, message: "Banner URL updated", banner: bannerUrl });
+    } catch (error) {
+        return res.status(500).json({ success: false, error: error.message });
+    }
+};
+
+export const updateAvatarUrl = async (req, res) => {
+    try {
+        const userId = req.user.id;
+        const { avatarUrl } = req.body;
+
+        if (!avatarUrl) {
+            return res.status(400).json({ success: false, error: "No URL provided" });
+        }
+
+        await prisma.user.update({
+            where: { id: userId },
+            data: { avatar: avatarUrl }
+        });
+
+        return res.status(200).json({ success: true, message: "Avatar URL updated", avatar: avatarUrl });
     } catch (error) {
         return res.status(500).json({ success: false, error: error.message });
     }

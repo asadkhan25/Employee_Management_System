@@ -16,9 +16,12 @@ cloudinary.config({
 const storage = new CloudinaryStorage({
     cloudinary: cloudinary,
     params: {
-        folder: 'ems_avatars',
-        allowed_formats: ['jpg', 'png', 'jpeg'],
-        public_id: (req, file) => `${Date.now()}-${path.parse(file.originalname).name}`
+        folder: 'ems-uploads',
+        allowed_formats: ['jpg', 'png', 'jpeg', 'webp'],
+        public_id: (req, file) => {
+            const baseName = path.parse(file.originalname).name.replace(/[^a-zA-Z0-9_-]/g, '_');
+            return `${Date.now()}-${baseName}`;
+        }
     }
 });
 

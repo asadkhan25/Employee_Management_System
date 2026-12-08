@@ -1,8 +1,16 @@
-import { PrismaClient } from '@prisma/client';
+import prisma from '../lib/prisma.js';
 
-console.log("Loading Department Controller...");
-
-const prisma = new PrismaClient();
+export const getPublicDepartments = async (req, res) => {
+    try {
+        const departments = await prisma.department.findMany({
+            select: { id: true, name: true },
+            orderBy: { name: 'asc' }
+        });
+        return res.status(200).json({ success: true, data: departments });
+    } catch (error) {
+        return res.status(500).json({ success: false, error: error.message });
+    }
+};
 
 export const getDepartments = async (req, res) => {
     try {

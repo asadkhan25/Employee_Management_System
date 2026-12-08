@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import axios from '../utils/axiosHelper';
+import axios, { resolveAssetUrl } from '../utils/axiosHelper';
 import { PlusIcon, PencilSquareIcon, TrashIcon, XMarkIcon, MagnifyingGlassIcon, XCircleIcon, CameraIcon, LinkIcon } from '@heroicons/react/24/outline';
 
 const Employees = () => {
@@ -24,35 +24,35 @@ const Employees = () => {
     const [image, setImage] = useState(null);
     const [preview, setPreview] = useState(null);
 
-    useEffect(() => { fetchData(); }, []);
-    useEffect(() => {
-        const timer = setTimeout(() => { fetchEmployees(); }, 500);
-        return () => clearTimeout(timer);
-    }, [filterName, filterDept]);
-
-    const fetchData = async () => {
-        setLoading(true);
-        try { await Promise.all([fetchEmployees(), fetchDepartments()]); }
-        catch (err) { console.error("Initial data fetch failed", err); }
-        finally { setLoading(false); }
-    };
-
-    const fetchDepartments = async () => {
+    const fetchDepartments = useCallback(async () => {
         try {
             const res = await axios.get('/departments');
             if (res.data.success) setDepartments(res.data.data);
         } catch (err) { console.error(err); }
-    };
+    }, []);
 
-    const fetchEmployees = async () => {
+    const fetchEmployees = useCallback(async () => {
         try {
             let query = '/employees?';
-            if (filterName) query += `name=${filterName}&`;
-            if (filterDept) query += `departmentId=${filterDept}`;
+            if (filterName) query += `name=${encodeURIComponent(filterName)}&`;
+            if (filterDept) query += `departmentId=${encodeURIComponent(filterDept)}`;
             const res = await axios.get(query);
             if (res.data.success) setEmployees(res.data.data);
         } catch (err) { console.error(err); }
-    };
+    }, [filterName, filterDept]);
+
+    const fetchData = useCallback(async () => {
+        setLoading(true);
+        try { await Promise.all([fetchEmployees(), fetchDepartments()]); }
+        catch (err) { console.error("Initial data fetch failed", err); }
+        finally { setLoading(false); }
+    }, [fetchEmployees, fetchDepartments]);
+
+    useEffect(() => { fetchData(); }, [fetchData]);
+    useEffect(() => {
+        const timer = setTimeout(() => { fetchEmployees(); }, 500);
+        return () => clearTimeout(timer);
+    }, [fetchEmployees]);
 
     const handleOpenModal = (emp = null) => {
         setError('');
@@ -74,7 +74,7 @@ const Employees = () => {
                 joinDate: emp.joinDate ? new Date(emp.joinDate).toISOString().split('T')[0] : ''
             });
             if (emp.user.avatar) {
-                setPreview(emp.user.avatar.startsWith('http') ? emp.user.avatar : `http://localhost:5000/${emp.user.avatar}`);
+                setPreview(resolveAssetUrl(emp.user.avatar));
             }
         } else {
             setCurrentEmp(null);
@@ -210,7 +210,7 @@ const Employees = () => {
                                         <div className="flex items-center gap-3">
                                             {emp.user.avatar ? (
                                                 <img
-                                                    src={emp.user.avatar.startsWith('http') ? emp.user.avatar : `http://localhost:5000/${emp.user.avatar}`}
+                                                    src={resolveAssetUrl(emp.user.avatar)}
                                                     alt={emp.user.name}
                                                     className="w-10 h-10 rounded-full object-cover border border-gray-100"
                                                 />
